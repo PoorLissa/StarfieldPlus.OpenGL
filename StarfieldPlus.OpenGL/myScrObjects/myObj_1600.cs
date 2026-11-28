@@ -1,0 +1,336 @@
+﻿using GLFW;
+using static OpenGL.GL;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+
+/*
+    - 
+*/
+
+
+namespace my
+{
+    public class myObj_1600 : myObject
+    {
+        // Priority
+        public static int Priority => 9999910;
+		public static System.Type Type => typeof(myObj_1600);
+
+        private float x, y, dx, dy;
+        private float size, A, R, G, B, angle = 0, dAngle = 0;
+
+        private static int N = 0, n = 0, shape = 0;
+        private static bool doFillShapes = false, isDSize = false;
+        private static float dimAlpha = 0.05f, maxSpd = 1.0f;
+
+        private static myScreenGradient grad = null;
+
+        private static List<myObj_1600> _deadParticles = new List<myObj_1600>();
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        public myObj_1600()
+        {
+            if (id != uint.MaxValue)
+                generateNew();
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        // One-time global initialization
+        protected override void initGlobal()
+        {
+            colorPicker = new myColorPicker(gl_Width, gl_Height);
+            list = new List<myObject>();
+
+            // Global unmutable constants
+            {
+                N = rand.Next(10) + 100000;
+                n = rand.Next(13) + 3;
+
+                shape = rand.Next(5);
+
+                isDSize = myUtils.randomChance(rand, 1, 3);
+                maxSpd = 1.0f + myUtils.randFloat(rand) * rand.Next(5);
+            }
+
+            initLocal();
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        // One-time local initialization
+        private void initLocal()
+        {
+            doClearBuffer = myUtils.randomChance(rand, 10, 11);
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        protected override string CollectCurrentInfo(ref int width, ref int height)
+        {
+            height = 600;
+
+            string str = $"Obj = {Type}\n\n"                             +
+                            myUtils.strCountOf(list.Count, N)            +
+                            $"maxSpd : {myUtils.fStr(maxSpd)}\n"         +
+                            $"isDSize: {isDSize}\n"                      +
+                            $"dead list count: {_deadParticles.Count}\n" +
+                            $"file: {colorPicker.GetFileName()}"
+                ;
+            return str;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        // 
+        protected override void setNextMode()
+        {
+            initLocal();
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        protected override void generateNew()
+        {
+            if (id < n)
+            {
+                x = gl_x0;
+                y = gl_y0;
+
+                dx = maxSpd * myUtils.randFloatSigned(rand);
+                dy = maxSpd * myUtils.randFloatSigned(rand);
+
+                size = 3;
+                angle = 0;
+                dAngle = 0.1f * myUtils.randomSign(rand);
+
+                A = 1;
+                R = (float)rand.NextDouble();
+                G = (float)rand.NextDouble();
+                B = (float)rand.NextDouble();
+            }
+            else
+            {
+                ;
+            }
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        protected override void Move()
+        {
+            x += dx;
+            y += dy;
+
+            if (id < n)
+            {
+                int offset = 100;
+
+                if (x < offset)
+                    dx += 0.01f;
+
+                if (y < offset)
+                    dy += 0.01f;
+
+                if (x > gl_Width - offset)
+                    dx -= 0.01f;
+
+                if (y > gl_Height - offset)
+                    dy -= 0.01f;
+
+                //for (int i = 0; i < 13; i++)
+                {
+                    if (_deadParticles.Count > 0)
+                    {
+                        int last = _deadParticles.Count - 1;
+
+                        var obj = _deadParticles[last];
+                        _deadParticles.RemoveAt(last);
+
+                        {
+                            var parent = this;
+
+                            obj.size = 1;
+                            obj.x = parent.x;
+                            obj.y = parent.y;
+                            obj.dx = (float)(1.0 * Math.Sin(parent.angle));
+                            obj.dy = (float)(1.0 * Math.Cos(parent.angle));
+
+                            parent.angle += parent.dAngle;
+
+                            obj.A = 0.9f;
+
+                            obj.R = parent.R;
+                            obj.G = parent.G;
+                            obj.B = parent.B;
+                        }
+
+                        list.Add(obj);
+                    }
+                }
+            }
+            else
+            {
+                A -= 0.001f;
+
+                if (isDSize)
+                {
+                    size += 0.1f;
+                    A -= 0.001f;
+                }
+
+                if (A <= 0 || x < -500 || x > gl_Width + 500 || y < -500 || y > gl_Height + 500)
+                {
+                    list.Remove(this);
+                    _deadParticles.Add(this);
+                }
+            }
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        protected override void Show()
+        {
+            float size2x = size * 2;
+
+            switch (shape)
+            {
+                // Instanced squares
+                case 0:
+                    myPrimitive._RectangleInst.setInstanceCoords(x - size, y - size, size2x, size2x);
+                    myPrimitive._RectangleInst.setInstanceColor(R, G, B, A);
+                    myPrimitive._RectangleInst.setInstanceAngle(angle);
+                    break;
+
+                // Instanced triangles
+                case 1:
+                    myPrimitive._TriangleInst.setInstanceCoords(x, y, size2x, angle);
+                    myPrimitive._TriangleInst.setInstanceColor(R, G, B, A);
+                    break;
+
+                // Instanced circles
+                case 2:
+                    myPrimitive._EllipseInst.setInstanceCoords(x, y, size2x, angle);
+                    myPrimitive._EllipseInst.setInstanceColor(R, G, B, A);
+                    break;
+
+                // Instanced pentagons
+                case 3:
+                    myPrimitive._PentagonInst.setInstanceCoords(x, y, size2x, angle);
+                    myPrimitive._PentagonInst.setInstanceColor(R, G, B, A);
+                    break;
+
+                // Instanced hexagons
+                case 4:
+                    myPrimitive._HexagonInst.setInstanceCoords(x, y, size2x, angle);
+                    myPrimitive._HexagonInst.setInstanceColor(R, G, B, A);
+                    break;
+            }
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        protected override void Process(Window window)
+        {
+            uint cnt = 0;
+            initShapes();
+
+            clearScreenSetup(doClearBuffer, 0.1f);
+
+            stopwatch = new StarfieldPlus.OpenGL.myUtils.myStopwatch(true);
+
+            while (list.Count < n)
+            {
+                list.Add(new myObj_1600());
+            }
+
+            while (_deadParticles.Count < N - n)
+            {
+                _deadParticles.Add(new myObj_1600());
+            }
+
+            while (!Glfw.WindowShouldClose(window))
+            {
+                int Count = list.Count;
+
+                processInput(window);
+
+                // Swap fore/back framebuffers, and poll for operating system events.
+                Glfw.SwapBuffers(window);
+                Glfw.PollEvents();
+
+                // Dim screen
+                {
+                    if (doClearBuffer)
+                    {
+                        glClear(GL_COLOR_BUFFER_BIT);
+                        grad.Draw();
+                    }
+                    else
+                    {
+                        dimScreen(dimAlpha);
+                    }
+                }
+
+                // Render Frame
+                {
+                    inst.ResetBuffer();
+
+                    for (int i = 0; i != Count; i++)
+                    {
+                        var obj = list[i] as myObj_1600;
+                        obj.Show();
+                    }
+
+                    for (int i = 0; i != list.Count; i++)
+                    {
+                        var obj = list[i] as myObj_1600;
+                        obj.Move();
+                    }
+
+                    if (doFillShapes)
+                    {
+                        // Tell the fragment shader to multiply existing instance opacity by 0.5:
+                        inst.SetColorA(-0.5f);
+                        inst.Draw(true);
+                    }
+
+                    // Tell the fragment shader to do nothing with the existing instance opacity:
+                    inst.SetColorA(0);
+                    inst.Draw(false);
+                }
+
+                stopwatch.WaitAndRestart();
+                cnt++;
+            }
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        private void initShapes()
+        {
+            myPrimitive.init_ScrDimmer();
+            base.initShapes(shape, N, 0);
+
+            grad = new myScreenGradient();
+            grad.SetRandomColors(rand, 0.2f);
+
+            return;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+    }
+};
