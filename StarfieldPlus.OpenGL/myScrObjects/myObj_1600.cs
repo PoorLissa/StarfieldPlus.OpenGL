@@ -3,6 +3,7 @@ using static OpenGL.GL;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 
 /*
@@ -18,10 +19,11 @@ namespace my
         public static int Priority => 9999910;
 		public static System.Type Type => typeof(myObj_1600);
 
+        private int frequency = 1, cntToLive = 0;
         private float x, y, dx, dy;
-        private float size, A, R, G, B, angle = 0, dAngle = 0;
+        private float size, A, R, G, B, angle = 0, dAngle = 0, dSize = 0;
 
-        private static int N = 0, n = 0, shape = 0;
+        private static int N = 0, n = 0, shape = 0, mode = 0;
         private static bool doFillShapes = false, isDSize = false;
         private static float dimAlpha = 0.05f, maxSpd = 1.0f;
 
@@ -50,10 +52,18 @@ namespace my
                 N = rand.Next(10) + 100000;
                 n = rand.Next(13) + 3;
 
+                mode = rand.Next(2);
                 shape = rand.Next(5);
 
+                frequency = rand.Next(3) + 1;
                 isDSize = myUtils.randomChance(rand, 1, 3);
                 maxSpd = 1.0f + myUtils.randFloat(rand) * rand.Next(5);
+
+                if (myUtils.randomChance(rand, 1, 13))
+                {
+                    n += rand.Next(50);
+                    maxSpd += rand.Next(7);
+                }
             }
 
             initLocal();
@@ -77,6 +87,8 @@ namespace my
 
             string str = $"Obj = {Type}\n\n"                             +
                             myUtils.strCountOf(list.Count, N)            +
+                            $"n : {n}\n"                                 +
+                            $"mode : {mode}\n"                           +
                             $"maxSpd : {myUtils.fStr(maxSpd)}\n"         +
                             $"isDSize: {isDSize}\n"                      +
                             $"dead list count: {_deadParticles.Count}\n" +
@@ -99,20 +111,39 @@ namespace my
         {
             if (id < n)
             {
-                x = gl_x0;
-                y = gl_y0;
+                switch (mode)
+                {
+                    case 0:
+                        x = gl_x0;
+                        y = gl_y0;
 
-                dx = maxSpd * myUtils.randFloatSigned(rand);
-                dy = maxSpd * myUtils.randFloatSigned(rand);
+                        dx = maxSpd * myUtils.randFloatSigned(rand);
+                        dy = maxSpd * myUtils.randFloatSigned(rand);
+                        break;
+
+                    case 1:
+                        x = rand.Next(gl_Width);
+                        y = rand.Next(gl_Height);
+                        dx = dy = 0;
+                        break;
+                }
 
                 size = 3;
                 angle = 0;
                 dAngle = 0.1f * myUtils.randomSign(rand);
+                dAngle = (0.025f + myUtils.randFloat(rand) * 0.2f) * myUtils.randomSign(rand);
+                dSize = 0.01f + myUtils.randFloat(rand) * 0.1f;
+
+                cntToLive = 1000 + rand.Next(3333);
 
                 A = 1;
-                R = (float)rand.NextDouble();
-                G = (float)rand.NextDouble();
-                B = (float)rand.NextDouble();
+
+                do {
+                    R = (float)rand.NextDouble();
+                    G = (float)rand.NextDouble();
+                    B = (float)rand.NextDouble();
+                }
+                while (R + G + B < 0.75f);
             }
             else
             {
@@ -131,21 +162,7 @@ namespace my
 
             if (id < n)
             {
-                int offset = 100;
-
-                if (x < offset)
-                    dx += 0.01f;
-
-                if (y < offset)
-                    dy += 0.01f;
-
-                if (x > gl_Width - offset)
-                    dx -= 0.01f;
-
-                if (y > gl_Height - offset)
-                    dy -= 0.01f;
-
-                //for (int i = 0; i < 13; i++)
+                for (int i = 0; i < frequency; i++)
                 {
                     if (_deadParticles.Count > 0)
                     {
@@ -162,6 +179,7 @@ namespace my
                             obj.y = parent.y;
                             obj.dx = (float)(1.0 * Math.Sin(parent.angle));
                             obj.dy = (float)(1.0 * Math.Cos(parent.angle));
+                            obj.dSize = parent.dSize;
 
                             parent.angle += parent.dAngle;
 
@@ -175,6 +193,34 @@ namespace my
                         list.Add(obj);
                     }
                 }
+
+                switch (mode)
+                {
+                    case 0:
+                        {
+                            int offset = 100;
+
+                            if (x < offset)
+                                dx += 0.01f;
+
+                            if (y < offset)
+                                dy += 0.01f;
+
+                            if (x > gl_Width - offset)
+                                dx -= 0.01f;
+
+                            if (y > gl_Height - offset)
+                                dy -= 0.01f;
+                        }
+                        break;
+
+                    case 1:
+                        {
+                            if (--cntToLive == 0)
+                                generateNew();
+                        }
+                        break;
+                }
             }
             else
             {
@@ -182,7 +228,7 @@ namespace my
 
                 if (isDSize)
                 {
-                    size += 0.1f;
+                    size += dSize;
                     A -= 0.001f;
                 }
 
@@ -255,7 +301,7 @@ namespace my
                 list.Add(new myObj_1600());
             }
 
-            while (_deadParticles.Count < N - n)
+            while (_deadParticles.Count < (N - n))
             {
                 _deadParticles.Add(new myObj_1600());
             }
