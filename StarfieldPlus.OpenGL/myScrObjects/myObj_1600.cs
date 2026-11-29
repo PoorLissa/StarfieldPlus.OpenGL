@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 
 
 /*
-    - 
+    - Parent particles spawn spirals
 */
 
 
@@ -16,7 +16,7 @@ namespace my
     public class myObj_1600 : myObject
     {
         // Priority
-        public static int Priority => 9999910;
+        public static int Priority => 10;
 		public static System.Type Type => typeof(myObj_1600);
 
         private int frequency = 1, cntToLive = 0;
