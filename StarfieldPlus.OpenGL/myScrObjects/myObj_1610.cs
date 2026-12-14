@@ -17,13 +17,17 @@ namespace my
         public static int Priority => 99999910;
 		public static System.Type Type => typeof(myObj_1610);
 
+        const float TWO_PI = 6.28318530718f;
+
         private bool isAttract;
         private int ttl, ownGravMode;
         private float x, y, dx, dy;
         private float size, A, R, G, B, angle = 0, mass = 1, totalPull;
         private float weightedR, weightedG, weightedB;
 
-        private static int N = 0, n = 0, shape = 0, funcMode = 0, gravMode = 0;
+        private static bool usePredefinedPts = false, useRandMass = false;
+        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1;
+        private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
         private static float dimAlpha = 0.05f;
 
         private static myScreenGradient grad = null;
@@ -47,13 +51,23 @@ namespace my
             // Global unmutable constants
             {
                 N = 500000;
-                n = 7;
+                n = 3 + rand.Next(7);
 
                 shape = rand.Next(5);
                 shape = 0;
-
-                funcMode = rand.Next(2);
                 gravMode = rand.Next(3);
+
+gravMode = 0;
+
+                usePredefinedPts = myUtils.randomChance(rand, 1, 3);
+                useRandMass = myUtils.randomChance(rand, 1, 3);
+
+                if (usePredefinedPts)
+                {
+                    n = myUtils.randomChance(rand, 1, 2)
+                            ? 5
+                            : 7;
+                }
             }
 
             initLocal();
@@ -75,10 +89,13 @@ namespace my
         {
             height = 600;
 
-            string str = $"Obj = {Type}\n\n"                  +
-                            myUtils.strCountOf(list.Count, N) +
-                            $"funcMode : {funcMode}\n"        +
-                            $"gravMode : {gravMode}\n"        +
+            string str = $"Obj = {Type}\n\n"                           +
+                            myUtils.strCountOf(list.Count, N)          +
+                            $"n : {n}\n"                               +
+                            $"gravMode : {gravMode}\n"                 +
+                            $"distribMode : {distribMode}\n"           +
+                            $"usePredefinedPts : {usePredefinedPts}\n" +
+                            $"useRandMass : {useRandMass}\n"           +
                             $"file: {colorPicker.GetFileName()}"
                 ;
             return str;
@@ -96,13 +113,11 @@ namespace my
 
         protected override void generateNew()
         {
-            x = rand.Next(gl_Width);
-            y = rand.Next(gl_Height);
             dx = dy = 0;
 
             if (id < n)
             {
-                if (true)
+                if (usePredefinedPts)
                 {
                     float[] arrX = { gl_x0 - 1000, gl_x0 - 500, gl_x0, gl_x0 + 500, gl_x0 + 1000,       gl_x0,       gl_x0,     8,     9,     0 };
                     float[] arrY = {        gl_y0,       gl_y0, gl_y0,       gl_y0,        gl_y0, gl_y0 - 500, gl_y0 + 500, gl_y0, gl_y0, gl_y0 };
@@ -110,18 +125,22 @@ namespace my
                     x = arrX[id];
                     y = arrY[id];
                 }
+                else
+                {
+                    x = rand.Next(gl_Width);
+                    y = rand.Next(gl_Height);
+                }
 
                 size = 2;
-                mass = 1000;
-                A = R = G = B = 1;
+                mass = 1000 + (useRandMass ? rand.Next(3333) : 0);
+                ttl = 10000 + rand.Next(12345);
 
+                A = 1;
                 R = myUtils.randFloat(rand);
                 G = myUtils.randFloat(rand);
                 B = myUtils.randFloat(rand);
 
-                ttl = 10000 + rand.Next(12345);
-
-                isAttract = myUtils.randomChance(rand, 4, 5);
+                isAttract = myUtils.randomChance(rand, 7, 8);
 
                 switch (gravMode)
                 {
@@ -133,18 +152,16 @@ namespace my
             else
             {
                 size = 0.5f;
-                mass = 1;
+                mass = 1.0f;
 
-                mass = 1 + rand.Next(3);
+                //mass = 0.5f + myUtils.randFloat(rand) * rand.Next(11);
 
                 colorPicker.getColor(x, y, ref R, ref G, ref B);
                 A = 0.25f;
-                A = 0.1f;
+                A = 0.3f;
                 ttl = 3;
 
-                y = myUtils.randomChance(rand, 1, 2)
-                    ? gl_y0 - 200
-                    : gl_y0 + 400;
+                setInitialDistribution();
             }
 
             return;
@@ -236,10 +253,6 @@ namespace my
                         obj.Move();
                     }
 
-                    //glBlendFunc(GL_SRC_ALPHA, GL_ONE);      // Additive blending
-                    //glBlendColor(0.1f, 0.1f, 0.1f, 0.01f);
-                    //glBlendFunc(GL_DST_COLOR, GL_ONE_MINUS_CONSTANT_COLOR);
-
                     // Tell the fragment shader to do nothing with the existing instance opacity:
                     inst.SetColorA(0);
                     inst.Draw(false);
@@ -269,50 +282,46 @@ namespace my
             float G = 0.00001f;
             float dX = obj.x - x;
             float dY = obj.y - y;
+
             float dist2 = (dX * dX + dY * dY) + 1e-4f;
+            float dist_inv = 1.0f / (float)Math.Sqrt(dist2);
+            float F = G * (obj.mass * mass) * dist_inv * (isAttract ? -1 : +1);
 
-            if (dist2 > 0)
+            obj.dx += F * dX;
+            obj.dy += F * dY;
+
+            // set color
             {
-                float dist_inv = 1.0f / (float)Math.Sqrt(dist2);
-                float F = G * (obj.mass * mass) * dist_inv * (isAttract ? -1 : +1);
-
-                obj.dx += F * dX;
-                obj.dy += F * dY;
-
-                // set color
-                if (true)
+                if (id == 0)
                 {
-                    if (id == 0)
+                    obj.weightedR = obj.weightedG = obj.weightedB = obj.totalPull = 0;
+                }
+
+                obj.weightedR += R * dist_inv;
+                obj.weightedG += G * dist_inv;
+                obj.weightedB += B * dist_inv;
+
+                obj.totalPull += dist_inv;
+
+                if (id == n - 1)
+                {
+                    if (obj.totalPull > 0)
                     {
-                        obj.weightedR = obj.weightedG = obj.weightedB = obj.totalPull = 0;
-                    }
+                        float invTotalPull = 1.0f / obj.totalPull;
 
-                    obj.weightedR += R * dist_inv;
-                    obj.weightedG += G * dist_inv;
-                    obj.weightedB += B * dist_inv;
+                        float targetR = obj.weightedR * invTotalPull;
+                        float targetG = obj.weightedG * invTotalPull;
+                        float targetB = obj.weightedB * invTotalPull;
 
-                    obj.totalPull += dist_inv;
+                        float colorAbsorptionRate = 100000.0f;
+                        float blend = colorAbsorptionRate * obj.totalPull;
 
-                    if (id == n - 1)
-                    {
-                        if (obj.totalPull > 0)
-                        {
-                            float invTotalPull = 1.0f / obj.totalPull;
+                        if (blend < 0.0f) blend = 0.0f;
+                        if (blend > 1.0f) blend = 1.0f;
 
-                            float targetR = obj.weightedR * invTotalPull;
-                            float targetG = obj.weightedG * invTotalPull;
-                            float targetB = obj.weightedB * invTotalPull;
-
-                            float colorAbsorptionRate = 100000.0f;
-                            float blend = colorAbsorptionRate * obj.totalPull;
-
-                            if (blend < 0.0f) blend = 0.0f;
-                            if (blend > 1.0f) blend = 1.0f;
-
-                            obj.R += (targetR - obj.R) * blend;
-                            obj.G += (targetG - obj.G) * blend;
-                            obj.B += (targetB - obj.B) * blend;
-                        }
+                        obj.R += (targetR - obj.R) * blend;
+                        obj.G += (targetG - obj.G) * blend;
+                        obj.B += (targetB - obj.B) * blend;
                     }
                 }
             }
@@ -327,23 +336,8 @@ namespace my
             float G = 0.01f;
             float dX = obj.x - x;
             float dY = obj.y - y;
+
             float dist2 = (dX * dX + dY * dY) + 1e-4f;
-
-#if false
-            {
-                float invDist = 1.0f / (float)Math.Sqrt(dist2);
-                float invDist3 = invDist * invDist * invDist;
-
-                float scale = 1.0f * invDist3;
-
-                // Acceleration = Force / mass, so each body's own mass cancels out
-                float accelA = scale * mass * (-1);
-
-                // Pull 'a' toward 'b'
-                obj.dx += dX * accelA;
-                obj.dy += dY * accelA;
-#endif
-
             float dist2_inv = 1.0f / dist2;
             float F = G * (obj.mass * mass) * dist2_inv * (isAttract ? -1 : +1);
 
@@ -351,7 +345,6 @@ namespace my
             obj.dy += F * dY;
 
             // set color
-            if (true)
             {
                 if (id == 0)
                 {
@@ -390,5 +383,132 @@ namespace my
 
         // ---------------------------------------------------------------------------------------------------------------
 
+        private void setInitialDistribution()
+        {
+            if (distribMode < 0)
+            {
+                distribMode = rand.Next(5);
+            }
+
+            switch (distribMode)
+            {
+                // Random x, random y : full screen (or very large symmetrical box)
+                case 0:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = rand.Next(3);
+
+                        if (distrParam2 < 0)
+                            distrParam2 = rand.Next(100);
+
+                        distrParam1 = 1;
+
+                        if (distrParam1 == 0)
+                        {
+                            x = rand.Next(gl_Width);
+                            y = rand.Next(gl_Height);
+                        }
+                        else if (distrParam1 == 1)
+                        {
+                            x = rand.Next(gl_Width);
+                            y = rand.Next(gl_Width) - gl_Width / 4;
+                        }
+                        else
+                        {
+                            x = distrParam2 / 2 + rand.Next(gl_Width - distrParam2);
+                            y = distrParam2 / 2 + rand.Next(gl_Height - distrParam2);
+                        }
+                    }
+                    break;
+
+                // Random x, random y : box
+                case 1:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = 300 + rand.Next(gl_x0);
+
+                        if (distrParam2 < 0)
+                            distrParam2 = 300 + rand.Next(gl_y0);
+
+                        if (distrParam3 < 0)
+                            distrParam3 = rand.Next(3 * gl_x0 / 2);
+
+                        if (distrParam4 < 0)
+                            distrParam4 = rand.Next(gl_y0);
+
+                        x = rand.Next(distrParam1) + distrParam3;
+                        y = rand.Next(distrParam2) + distrParam4;
+                    }
+                    break;
+
+                // Random x, y fills the center stripe
+                case 2:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = 3 + rand.Next(666);
+
+                        x = rand.Next(gl_Width);
+                        y = gl_y0 - distrParam1 / 2 + rand.Next(distrParam1);
+                    }
+                    break;
+
+                // Random x, y forms 2 horizontal lines
+                case 3:
+                    {
+                        if (distrParam1 < 0)
+                            distrParam1 = rand.Next(2);
+
+                        x = rand.Next(gl_Width);
+
+                        if (distrParam1 == 0)
+                        {
+                            y = myUtils.randomChance(rand, 1, 2)
+                                        ? gl_y0 - 200
+                                        : gl_y0 + 200;
+                        }
+                        else
+                        {
+                            y = myUtils.randomChance(rand, 1, 2)
+                                    ? myUtils.randomChance(rand, 1, 2)
+                                        ? gl_y0 - 200
+                                        : gl_y0 + 200
+                                    : rand.Next(gl_Height);
+                        }
+                    }
+                    break;
+
+                // Ring, Circle
+                case 4:
+                    {
+                        // Radius
+                        if (distrParam1 < 0)
+                            distrParam1 = 100 + rand.Next(gl_y0);
+
+                        // Ring Width
+                        if (distrParam2 < 0)
+                            distrParam2 = 1 + rand.Next(99);
+
+                        // Ring vs Circle
+                        if (distrParam3 < 0)
+                            distrParam3 = rand.Next(2);
+
+                        float theta = myUtils.randFloat(rand) * TWO_PI;
+
+                        if (distrParam3 == 0)
+                        {
+                            // Ring
+                            x = gl_x0 + (float)Math.Sin(theta) * distrParam1 + rand.Next(distrParam2);
+                            y = gl_y0 + (float)Math.Cos(theta) * distrParam1 + rand.Next(distrParam2);
+                        }
+                        else
+                        {
+                            // Circle
+                            x = gl_x0 + (float)Math.Sin(theta) * rand.Next(distrParam1);
+                            y = gl_y0 + (float)Math.Cos(theta) * rand.Next(distrParam1);
+                        }
+                    }
+                    break;
+            }
+        }
     }
 };
