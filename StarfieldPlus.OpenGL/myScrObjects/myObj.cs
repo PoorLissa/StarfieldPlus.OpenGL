@@ -68,7 +68,7 @@ namespace my
 
         public myObject()
         {
-            // Assign unique id (the objects that are actually used have their ids starting at 0)
+            // Assign unique id (the objects that are actually in use, will have their ids starting at 0)
             id = s_id++;
 
             if (colorPicker == null)

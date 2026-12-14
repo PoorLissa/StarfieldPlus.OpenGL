@@ -2,9 +2,6 @@
 using static OpenGL.GL;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Linq.Expressions;
 
 
 /*
@@ -14,11 +11,13 @@ using System.Linq.Expressions;
 
 namespace my
 {
+    using thisClass = my.myObj_1600;
+
     public class myObj_1600 : myObject
     {
         // Priority
         public static int Priority => 10;
-		public static System.Type Type => typeof(myObj_1600);
+		public static System.Type Type => typeof(thisClass);
 
         private int frequency = 1, cntToLive = 0;
         private float x, y, dx, dy;
@@ -30,7 +29,7 @@ namespace my
 
         private static myScreenGradient grad = null;
 
-        private static List<myObj_1600> _deadParticles = new List<myObj_1600>();
+        private static List<thisClass> _deadParticles = new List<thisClass>();
 
         // ---------------------------------------------------------------------------------------------------------------
 
@@ -337,12 +336,12 @@ namespace my
 
             while (list.Count < n)
             {
-                list.Add(new myObj_1600());
+                list.Add(new thisClass());
             }
 
             while (_deadParticles.Count < (N - n))
             {
-                _deadParticles.Add(new myObj_1600());
+                _deadParticles.Add(new thisClass());
             }
 
             while (!Glfw.WindowShouldClose(window))
@@ -374,13 +373,13 @@ namespace my
 
                     for (int i = 0; i != Count; i++)
                     {
-                        var obj = list[i] as myObj_1600;
+                        var obj = list[i] as thisClass;
                         obj.Show();
                     }
 
                     for (int i = 0; i != list.Count; i++)
                     {
-                        var obj = list[i] as myObj_1600;
+                        var obj = list[i] as thisClass;
                         obj.Move();
                     }
 

@@ -1,7 +1,8 @@
 ﻿using GLFW;
-using static OpenGL.GL;
 using System;
 using System.Collections.Generic;
+using System.Xml.Linq;
+using static OpenGL.GL;
 
 
 /*
@@ -11,11 +12,13 @@ using System.Collections.Generic;
 
 namespace my
 {
+    using thisClass = my.myObj_1610;
+
     public class myObj_1610 : myObject
     {
         // Priority
         public static int Priority => 99999910;
-		public static System.Type Type => typeof(myObj_1610);
+		public static System.Type Type => typeof(thisClass);
 
         const float TWO_PI = 6.28318530718f;
 
@@ -26,8 +29,10 @@ namespace my
         private float weightedR, weightedG, weightedB;
 
         private static bool usePredefinedPts = false, useRandMass = false;
-        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1, frameSkipper = 1;
+        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1, frameSkipper = 1, attractorColorMode = -1;
         private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
+        private static int globalColorStage = 0, globalColorTtl = 0;
+        private static float gl_R = 0, gl_G = 0, gl_B = 0;
         private static float dimAlpha = 0.05f;
 
         private static myScreenGradient grad = null;
@@ -68,6 +73,8 @@ namespace my
                             ? 5
                             : 7;
                 }
+
+                globalColorTtl = 10000;
             }
 
             initLocal();
@@ -89,14 +96,15 @@ namespace my
         {
             height = 600;
 
-            string str = $"Obj = {Type}\n\n"                           +
-                            myUtils.strCountOf(list.Count, N)          +
-                            $"n : {n}\n"                               +
-                            $"gravMode : {gravMode}\n"                 +
-                            $"distribMode : {distribMode}\n"           +
-                            $"usePredefinedPts : {usePredefinedPts}\n" +
-                            $"useRandMass : {useRandMass}\n"           +
-                            $"frameSkipper : {frameSkipper}\n"         +
+            string str = $"Obj = {Type}\n\n"                               +
+                            myUtils.strCountOf(list.Count, N)              +
+                            $"n : {n}\n"                                   +
+                            $"gravMode : {gravMode}\n"                     +
+                            $"distribMode : {distribMode}\n"               +
+                            $"attractorColorMode : {attractorColorMode}\n" +
+                            $"usePredefinedPts : {usePredefinedPts}\n"     +
+                            $"useRandMass : {useRandMass}\n"               +
+                            $"frameSkipper : {frameSkipper}\n"             +
                             $"file: {colorPicker.GetFileName()}"
                 ;
             return str;
@@ -145,18 +153,7 @@ namespace my
                     case 2: colorAbsorptionRate += rand.Next(1000); break;
                 }
 
-                A = 1;
-                R = myUtils.randFloat(rand);
-                G = myUtils.randFloat(rand);
-                B = myUtils.randFloat(rand);
-
-/*
-                switch (rand.Next(3))
-                {
-                    case 0: R = 1; G = 0; B = 0; break;
-                    case 1: R = 0; G = 1; B = 0; break;
-                    case 2: R = 0; G = 0; B = 1; break;
-                }*/
+                getHeavyParticleColor();
 
                 isAttract = myUtils.randomChance(rand, 7, 8);
 
@@ -212,6 +209,9 @@ namespace my
 
                 if (--ttl == 0)
                     generateNew();
+
+                if (--globalColorTtl == 0)
+                    setGlobalColor();
             }
         }
 
@@ -233,13 +233,15 @@ namespace my
             initShapes();
 
             while (list.Count < N)
-                list.Add(new myObj_1610());
+                list.Add(new thisClass());
 
             clearScreenSetup(doClearBuffer, 0.1f);
 
             while (!Glfw.WindowShouldClose(window))
             {
                 int Count = list.Count;
+
+                Glfw.SwapInterval(0);
 
                 processInput(window);
 
@@ -266,7 +268,7 @@ namespace my
 
                     for (int i = 0; i != Count; i++)
                     {
-                        var obj = list[i] as myObj_1610;
+                        var obj = list[i] as thisClass;
 
                         obj.Show();
                         obj.Move();
@@ -296,7 +298,7 @@ namespace my
 
         private void func1(int i)
         {
-            var obj = list[i] as myObj_1610;
+            var obj = list[i] as thisClass;
 
             float Grav = 0.00001f;
             float dX = obj.x - x;
@@ -351,7 +353,7 @@ namespace my
 
         private void func2(int i)
         {
-            var obj = list[i] as myObj_1610;
+            var obj = list[i] as thisClass;
 
             float Grav = 0.01f;
             float dX = obj.x - x;
@@ -531,5 +533,85 @@ namespace my
                     break;
             }
         }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        private void getHeavyParticleColor()
+        {
+            A = 1;
+
+            if (attractorColorMode < 0)
+                attractorColorMode = rand.Next(4);
+
+            switch (attractorColorMode)
+            {
+                // Totally Random
+                case 0:
+                    R = myUtils.randFloat(rand);
+                    G = myUtils.randFloat(rand);
+                    B = myUtils.randFloat(rand);
+                    break;
+
+                // All Black
+                case 1:
+                    R = G = B = 0;
+                    break;
+
+                // All Black -- Ext
+                case 2:
+                    R = G = B = gl_R = gl_B = gl_G = 0;
+                    break;
+
+                // R - G - B
+                case 3:
+                    switch (rand.Next(3))
+                    {
+                        case 0: R = 1; G = 0; B = 0; break;
+                        case 1: R = 0; G = 1; B = 0; break;
+                        case 2: R = 0; G = 0; B = 1; break;
+                    }
+                    break;
+            }
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+
+        private void setGlobalColor()
+        {
+            if (attractorColorMode == 2)
+            {
+                //System.Diagnostics.Trace.WriteLine($" ===> attractorColorMode is changing color");
+
+                if (globalColorStage == 0)
+                {
+                    gl_R = myUtils.randFloat(rand);
+                    gl_G = myUtils.randFloat(rand);
+                    gl_B = myUtils.randFloat(rand);
+                }
+
+                for (int i = globalColorStage; i < n; i++)
+                {
+                    var atr = list[i] as thisClass;
+
+                    globalColorStage = i + 1;
+
+                    atr.R = gl_R;
+                    atr.G = gl_B;
+                    atr.B = gl_G;
+
+                    if (globalColorStage != n)
+                    {
+                        globalColorTtl = 666;
+                        return;
+                    }
+
+                    globalColorStage = 0;
+                }
+            }
+
+            globalColorTtl = 10000 + rand.Next(5000);
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
     }
 };

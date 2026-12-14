@@ -11,11 +11,13 @@ using System.Collections.Generic;
 
 namespace my
 {
+    using thisClass = my.myObj_empty;
+
     public class myObj_empty : myObject
     {
         // Priority
         public static int Priority => 10;
-		public static System.Type Type => typeof(myObj_empty);
+		public static System.Type Type => typeof(thisClass);
 
         private float x, y, dx, dy;
         private float size, A, R, G, B, angle = 0;
@@ -206,7 +208,7 @@ namespace my
 
                     for (int i = 0; i != Count; i++)
                     {
-                        var obj = list[i] as myObj_empty;
+                        var obj = list[i] as thisClass;
 
                         obj.Show();
                         obj.Move();
@@ -226,7 +228,7 @@ namespace my
 
                 if (Count < N)
                 {
-                    list.Add(new myObj_empty());
+                    list.Add(new thisClass());
                 }
 
                 stopwatch.WaitAndRestart();
