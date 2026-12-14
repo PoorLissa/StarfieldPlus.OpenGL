@@ -20,13 +20,13 @@ namespace my
         const float TWO_PI = 6.28318530718f;
 
         private bool isAttract;
-        private int ttl, ownGravMode;
+        private int ttl, ownGravMode, colorAbsorptionRate;
         private float x, y, dx, dy;
-        private float size, A, R, G, B, angle = 0, mass = 1, totalPull;
+        private float size, A, R, G, B, angle = 0, dAngle, mass = 1, totalPull;
         private float weightedR, weightedG, weightedB;
 
         private static bool usePredefinedPts = false, useRandMass = false;
-        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1;
+        private static int N = 0, n = 0, shape = 0, gravMode = 0, distribMode = -1, frameSkipper = 1;
         private static int distrParam1 = -1, distrParam2 = -1, distrParam3 = -1, distrParam4 = -1;
         private static float dimAlpha = 0.05f;
 
@@ -53,11 +53,11 @@ namespace my
                 N = 500000;
                 n = 3 + rand.Next(7);
 
+                frameSkipper = 1 + rand.Next(3);
+
                 shape = rand.Next(5);
                 shape = 0;
                 gravMode = rand.Next(3);
-
-gravMode = 0;
 
                 usePredefinedPts = myUtils.randomChance(rand, 1, 3);
                 useRandMass = myUtils.randomChance(rand, 1, 3);
@@ -96,6 +96,7 @@ gravMode = 0;
                             $"distribMode : {distribMode}\n"           +
                             $"usePredefinedPts : {usePredefinedPts}\n" +
                             $"useRandMass : {useRandMass}\n"           +
+                            $"frameSkipper : {frameSkipper}\n"         +
                             $"file: {colorPicker.GetFileName()}"
                 ;
             return str;
@@ -131,14 +132,31 @@ gravMode = 0;
                     y = rand.Next(gl_Height);
                 }
 
-                size = 2;
+                size = 3;
                 mass = 1000 + (useRandMass ? rand.Next(3333) : 0);
                 ttl = 10000 + rand.Next(12345);
+                colorAbsorptionRate = 10;
+                dAngle = myUtils.randFloatSigned(rand, 0.01f) * 0.1f;
+
+                switch (rand.Next(3))
+                {
+                    case 0: colorAbsorptionRate += rand.Next(10); break;
+                    case 1: colorAbsorptionRate += rand.Next(100); break;
+                    case 2: colorAbsorptionRate += rand.Next(1000); break;
+                }
 
                 A = 1;
                 R = myUtils.randFloat(rand);
                 G = myUtils.randFloat(rand);
                 B = myUtils.randFloat(rand);
+
+/*
+                switch (rand.Next(3))
+                {
+                    case 0: R = 1; G = 0; B = 0; break;
+                    case 1: R = 0; G = 1; B = 0; break;
+                    case 2: R = 0; G = 0; B = 1; break;
+                }*/
 
                 isAttract = myUtils.randomChance(rand, 7, 8);
 
@@ -175,10 +193,11 @@ gravMode = 0;
 
             x += dx;
             y += dy;
+            angle += dAngle;
 
             if (id < n)
             {
-                //if (ttl % 2 == 0)
+                if (ttl % frameSkipper == 0)
                 {
                     // Runs concurrently on multiple threads
                     System.Threading.Tasks.Parallel.For(n, list.Count, i =>
@@ -279,13 +298,14 @@ gravMode = 0;
         {
             var obj = list[i] as myObj_1610;
 
-            float G = 0.00001f;
+            float Grav = 0.00001f;
             float dX = obj.x - x;
             float dY = obj.y - y;
 
             float dist2 = (dX * dX + dY * dY) + 1e-4f;
             float dist_inv = 1.0f / (float)Math.Sqrt(dist2);
-            float F = G * (obj.mass * mass) * dist_inv * (isAttract ? -1 : +1);
+            int sign = isAttract ? -1 : +1;
+            float F = Grav * (obj.mass * mass) * dist_inv * sign;
 
             obj.dx += F * dX;
             obj.dy += F * dY;
@@ -297,11 +317,12 @@ gravMode = 0;
                     obj.weightedR = obj.weightedG = obj.weightedB = obj.totalPull = 0;
                 }
 
-                obj.weightedR += R * dist_inv;
-                obj.weightedG += G * dist_inv;
-                obj.weightedB += B * dist_inv;
+                float weight = F * sign;
 
-                obj.totalPull += dist_inv;
+                obj.weightedR += weight * R;
+                obj.weightedG += weight * G;
+                obj.weightedB += weight * B;
+                obj.totalPull += weight;
 
                 if (id == n - 1)
                 {
@@ -313,7 +334,6 @@ gravMode = 0;
                         float targetG = obj.weightedG * invTotalPull;
                         float targetB = obj.weightedB * invTotalPull;
 
-                        float colorAbsorptionRate = 100000.0f;
                         float blend = colorAbsorptionRate * obj.totalPull;
 
                         if (blend < 0.0f) blend = 0.0f;
@@ -333,13 +353,14 @@ gravMode = 0;
         {
             var obj = list[i] as myObj_1610;
 
-            float G = 0.01f;
+            float Grav = 0.01f;
             float dX = obj.x - x;
             float dY = obj.y - y;
 
             float dist2 = (dX * dX + dY * dY) + 1e-4f;
             float dist2_inv = 1.0f / dist2;
-            float F = G * (obj.mass * mass) * dist2_inv * (isAttract ? -1 : +1);
+            int sign = isAttract ? -1 : +1;
+            float F = Grav * (obj.mass * mass) * dist2_inv * sign;
 
             obj.dx += F * dX;
             obj.dy += F * dY;
@@ -351,11 +372,12 @@ gravMode = 0;
                     obj.weightedR = obj.weightedG = obj.weightedB = obj.totalPull = 0;
                 }
 
-                obj.weightedR += R * dist2_inv;
-                obj.weightedG += G * dist2_inv;
-                obj.weightedB += B * dist2_inv;
+                float weight = F * sign;
 
-                obj.totalPull += dist2_inv;
+                obj.weightedR += weight * R;
+                obj.weightedG += weight * G;
+                obj.weightedB += weight * B;
+                obj.totalPull += weight;
 
                 if (id == n - 1)
                 {
@@ -367,7 +389,6 @@ gravMode = 0;
                         float targetG = obj.weightedG * invTotalPull;
                         float targetB = obj.weightedB * invTotalPull;
 
-                        float colorAbsorptionRate = 100000.0f;
                         float blend = colorAbsorptionRate * obj.totalPull;
 
                         if (blend < 0.0f) blend = 0.0f;
