@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Linq.Expressions;
 
 
 /*
@@ -23,7 +24,7 @@ namespace my
         private float x, y, dx, dy;
         private float size, A, R, G, B, angle = 0, dAngle = 0, dSize = 0;
 
-        private static int N = 0, n = 0, shape = 0, mode = 0;
+        private static int N = 0, n = 0, shape = 0, mode = 0, childAngleMode = 0;
         private static bool doFillShapes = false, isDSize = false;
         private static float dimAlpha = 0.05f, maxSpd = 1.0f;
 
@@ -52,7 +53,8 @@ namespace my
                 N = rand.Next(10) + 100000;
                 n = rand.Next(13) + 3;
 
-                mode = rand.Next(2);
+                mode = rand.Next(3);
+                childAngleMode = rand.Next(2);
                 shape = rand.Next(5);
 
                 frequency = rand.Next(3) + 1;
@@ -89,6 +91,7 @@ namespace my
                             myUtils.strCountOf(list.Count, N)            +
                             $"n : {n}\n"                                 +
                             $"mode : {mode}\n"                           +
+                            $"childAngleMode : {childAngleMode}\n"       +
                             $"maxSpd : {myUtils.fStr(maxSpd)}\n"         +
                             $"isDSize: {isDSize}\n"                      +
                             $"dead list count: {_deadParticles.Count}\n" +
@@ -126,6 +129,18 @@ namespace my
                         y = rand.Next(gl_Height);
                         dx = dy = 0;
                         break;
+
+                    case 2:
+                        {
+                            if (rand.Next(2) == 0)
+                            {
+                                goto case 0;
+                            }
+                            else
+                            {
+                                goto case 1;
+                            }
+                        }
                 }
 
                 size = 3;
@@ -162,6 +177,19 @@ namespace my
 
             if (id < n)
             {
+                switch (mode)
+                {
+                    case 2:
+                        {
+                            if (myUtils.randomChance(rand, 1, 11))
+                                dx = maxSpd * myUtils.randFloatSigned(rand);
+
+                            if (myUtils.randomChance(rand, 1, 11))
+                                dy = maxSpd * myUtils.randFloatSigned(rand);
+                        }
+                        break;
+                }
+
                 for (int i = 0; i < frequency; i++)
                 {
                     if (_deadParticles.Count > 0)
@@ -173,15 +201,26 @@ namespace my
 
                         {
                             var parent = this;
+                            float currentAngle = parent.angle;
+                            parent.angle += parent.dAngle;
 
                             obj.size = 1;
                             obj.x = parent.x;
                             obj.y = parent.y;
-                            obj.dx = (float)(1.0 * Math.Sin(parent.angle));
-                            obj.dy = (float)(1.0 * Math.Cos(parent.angle));
-                            obj.dSize = parent.dSize;
 
-                            parent.angle += parent.dAngle;
+                            switch (childAngleMode)
+                            {
+                                case 0:
+                                    break;
+
+                                case 1:
+                                    currentAngle = (float)Math.Sin(currentAngle);
+                                    break;
+                            }
+
+                            obj.dx = (float)(1.0 * Math.Sin(currentAngle));
+                            obj.dy = (float)(1.0 * Math.Cos(currentAngle));
+                            obj.dSize = parent.dSize;
 
                             obj.A = 0.9f;
 
