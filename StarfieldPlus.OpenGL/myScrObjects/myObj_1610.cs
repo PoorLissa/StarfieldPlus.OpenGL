@@ -408,6 +408,11 @@ namespace my
 
         private void setInitialDistribution()
         {
+            void softenCoords() {
+                x += myUtils.randFloatSigned(rand);
+                y += myUtils.randFloatSigned(rand);
+            }
+
             if (distribMode < 0)
             {
                 distribMode = rand.Next(5);
@@ -441,6 +446,8 @@ namespace my
                             x = distrParam2 / 2 + rand.Next(gl_Width - distrParam2);
                             y = distrParam2 / 2 + rand.Next(gl_Height - distrParam2);
                         }
+
+                        softenCoords();
                     }
                     break;
 
@@ -461,6 +468,8 @@ namespace my
 
                         x = rand.Next(distrParam1) + distrParam3;
                         y = rand.Next(distrParam2) + distrParam4;
+
+                        softenCoords();
                     }
                     break;
 
@@ -472,6 +481,8 @@ namespace my
 
                         x = rand.Next(gl_Width);
                         y = gl_y0 - distrParam1 / 2 + rand.Next(distrParam1);
+
+                        softenCoords();
                     }
                     break;
 
@@ -497,6 +508,8 @@ namespace my
                                         : gl_y0 + 200
                                     : rand.Next(gl_Height);
                         }
+
+                        softenCoords();
                     }
                     break;
 
@@ -529,6 +542,8 @@ namespace my
                             x = gl_x0 + (float)Math.Sin(theta) * rand.Next(distrParam1);
                             y = gl_y0 + (float)Math.Cos(theta) * rand.Next(distrParam1);
                         }
+
+                        softenCoords();
                     }
                     break;
             }
