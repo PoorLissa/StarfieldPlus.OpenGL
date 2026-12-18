@@ -87,6 +87,32 @@ namespace my
         {
             doClearBuffer = myUtils.randomChance(rand, 99, 100);
 
+            if (list.Count > 0)
+            {
+                grad.SetRandomColors(rand, 0.2f);
+
+                frameSkipper = 1 + rand.Next(3);
+                gravMode = rand.Next(3);
+                usePredefinedPts = myUtils.randomChance(rand, 1, 3);
+                useRandMass = myUtils.randomChance(rand, 1, 3);
+
+                distribMode = -1;
+                attractorColorMode = -1;
+                distrParam1 = -1;
+                distrParam2 = -1;
+                distrParam3 = -1;
+                distrParam4 = -1;
+
+                globalColorStage = 0;
+                globalColorTtl = 0;
+
+                for (int i = 0; i < N; i++)
+                {
+                    var obj = list[i] as thisClass;
+                    obj.generateNew();
+                }
+            }
+
             return;
         }
 
@@ -191,6 +217,9 @@ namespace my
             x += dx;
             y += dy;
             angle += dAngle;
+
+            //dx *= 0.99999f;
+            //dy *= 0.99999f;
 
             if (id < n)
             {
@@ -415,7 +444,7 @@ namespace my
 
             if (distribMode < 0)
             {
-                distribMode = rand.Next(5);
+                distribMode = rand.Next(7);
             }
 
             switch (distribMode)
@@ -446,8 +475,6 @@ namespace my
                             x = distrParam2 / 2 + rand.Next(gl_Width - distrParam2);
                             y = distrParam2 / 2 + rand.Next(gl_Height - distrParam2);
                         }
-
-                        softenCoords();
                     }
                     break;
 
@@ -468,8 +495,6 @@ namespace my
 
                         x = rand.Next(distrParam1) + distrParam3;
                         y = rand.Next(distrParam2) + distrParam4;
-
-                        softenCoords();
                     }
                     break;
 
@@ -481,8 +506,6 @@ namespace my
 
                         x = rand.Next(gl_Width);
                         y = gl_y0 - distrParam1 / 2 + rand.Next(distrParam1);
-
-                        softenCoords();
                     }
                     break;
 
@@ -508,13 +531,40 @@ namespace my
                                         : gl_y0 + 200
                                     : rand.Next(gl_Height);
                         }
+                    }
+                    break;
 
-                        softenCoords();
+                // Random x, y forms several horizontal lines
+                case 4:
+                    {
+                        if (distrParam2 < 0)
+                            distrParam2 = 3 + rand.Next(100);
+
+                        x = rand.Next(gl_Width);
+                        y = rand.Next(gl_Height);
+                        y -= y % distrParam2;
+                    }
+                    break;
+
+                // x and y forms several vertical/horizontal lines
+                case 5:
+                    {
+                        if (distrParam2 < 0)
+                            distrParam2 = 3 + rand.Next(100);
+
+                        x = rand.Next(gl_Width);
+                        y = rand.Next(gl_Height);
+
+                        switch (rand.Next(2))
+                        {
+                            case 0: x -= x % distrParam2; break;
+                            case 1: y -= y % distrParam2; break;
+                        }
                     }
                     break;
 
                 // Ring, Circle
-                case 4:
+                case 6:
                     {
                         // Radius
                         if (distrParam1 < 0)
@@ -542,11 +592,13 @@ namespace my
                             x = gl_x0 + (float)Math.Sin(theta) * rand.Next(distrParam1);
                             y = gl_y0 + (float)Math.Cos(theta) * rand.Next(distrParam1);
                         }
-
-                        softenCoords();
                     }
                     break;
             }
+
+            softenCoords();
+
+            return;
         }
 
         // ---------------------------------------------------------------------------------------------------------------
